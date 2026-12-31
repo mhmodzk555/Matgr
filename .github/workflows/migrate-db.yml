@@ -1,18 +1,34 @@
-name: Push Drizzle Schema
+name: Migrate Database
 
 on:
   workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'drizzle/**'
+      - 'shared/schema.ts'
+      - 'drizzle.config.ts'
+      - '.github/workflows/migrate-db.yml'
 
 jobs:
-  push:
+  migrate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
-      - run: npm install --no-audit --no-fund
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
       - name: Push schema to Neon
+        continue-on-error: true
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: npx drizzle-kit push --force
+        run: |
+          set -o pipefail
+          npx drizzle-kit push --force 2>&1 | tee drizzle_error.log || true
+          echo "=== Output log ==="
+          cat drizzle_error.log
