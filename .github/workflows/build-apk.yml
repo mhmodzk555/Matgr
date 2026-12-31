@@ -28,15 +28,21 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: Setup Capacitor Android (WebView)
+        env:
+          MATGR_URL: ${{ vars.MATGR_URL }}
         run: |
+          if [ -z "$MATGR_URL" ]; then
+            echo "ERROR: Set MATGR_URL in GitHub Actions Variables (Settings -> Secrets and variables -> Actions -> Variables)."
+            exit 1
+          fi
           npm install --no-save --no-audit --no-fund @capacitor/core @capacitor/cli @capacitor/android
-          cat << 'EOF' > capacitor.config.json
+          cat << EOF > capacitor.config.json
           {
             "appId": "com.mhmodzk555.gameverse",
             "appName": "Gameverse AI",
             "webDir": "public",
             "server": {
-              "url": "https://YOUR-MATGR-URL.example.com",
+              "url": "$MATGR_URL",
               "cleartext": false
             }
           }
