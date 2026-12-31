@@ -105,7 +105,7 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
   const userId = user?.id;
 
   const load = useCallback(async () => {
-    if (!userId) {
+    if (!userId || !user) {
       setMe(null);
       return;
     }
@@ -114,27 +114,24 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
       const r = await api<MeData>("/api/me");
       setMe(r);
       if (r.user) {
-        setUser((prev) =>
-          prev
-            ? {
-                ...prev,
-                plan: r.user!.plan,
-                credits: r.user!.credits,
-                role: r.user!.role,
-              }
-            : prev,
-        );
+        setUser({
+          ...user,
+          plan: r.user.plan,
+          credits: r.user.credits,
+          role: r.user.role,
+        });
       }
     } catch {
       setMe(null);
     } finally {
       setLoading(false);
     }
-  }, [userId, setUser]);
+  }, [userId, user, setUser]);
 
   useEffect(() => {
     void load();
-  }, [load]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
 
   const openShamcash = (pkg: ShamcashSelection) => {
     if (!userId) {
@@ -196,7 +193,7 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
       const r = await api<{ user: { plan: string; credits: number }; gateway: string }>("/api/billing", {
         body: { action: "plan", plan: target },
       });
-      setUser((prev) => (prev ? { ...prev, plan: r.user.plan, credits: r.user.credits } : prev));
+      setUser({ ...user, plan: r.user.plan, credits: r.user.credits });
       toast(
         target === "premium"
           ? `تم تفعيل Premium عبر بوابة ${r.gateway === "sandbox" ? "Sandbox التجريبية" : "Stripe"} · +500 نقطة`
@@ -218,7 +215,7 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
       const r = await api<{ user: { plan: string; credits: number }; gateway: string }>("/api/billing", {
         body: { action: "credits", pack: packId },
       });
-      setUser((prev) => (prev ? { ...prev, credits: r.user.credits } : prev));
+      setUser({ ...user, credits: r.user.credits });
       toast(`تمت إضافة الرصيد (${r.gateway === "sandbox" ? "وضع تجريبي" : "دفع حقيقي"})`, "ok");
       await load();
       onRefresh();
