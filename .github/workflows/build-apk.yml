@@ -49,6 +49,7 @@ jobs:
             </body>
           </html>
           EOF
+          rm -f capacitor.config.ts capacitor.config.mjs
           cat > capacitor.config.json <<EOF
           {
             "appId": "com.gameverse.ai",
@@ -60,22 +61,7 @@ jobs:
             }
           }
           EOF
-          cat > capacitor.config.ts <<EOF
-          import type { CapacitorConfig } from '@capacitor/cli';
-
-          const config: CapacitorConfig = {
-            appId: 'com.gameverse.ai',
-            appName: 'Gameverse AI',
-            webDir: 'www',
-            server: {
-              url: '$MATGR_URL',
-              cleartext: false
-            }
-          };
-
-          export default config;
-          EOF
-          ls -la capacitor.config.*
+          ls -la capacitor.config.json
           npm install --no-save --no-audit --no-fund @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           if [ ! -d "android" ]; then
             ./node_modules/.bin/cap add android
