@@ -1,0 +1,23 @@
+{
+  "name": "GAMEVERSE AI — متجر الألعاب واستوديو الذكاء الاصطناعي",
+  "short_name": "GAMEVERSE",
+  "description": "متجر ألعاب الكمبيوتر والجوال والتطبيقات مع استوديو ذكاء اصطناعي لإنشاء الألعاب والفيديوهات والأغاني والصور.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#05040a",
+  "theme_color": "#05040a",
+  "categories": ["games", "entertainment", "productivity"],
+  "icons": [
+    { "src": "/icon-512.png", "sizes": "256x256", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "256x256", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "AI Studio", "url": "/?tab=studio", "description": "استوديو الذكاء الاصطناعي" },
+    { "name": "متجر الألعاب", "url": "/?tab=games", "description": "ألعاب PC والجوال" },
+    { "name": "حسابي", "url": "/?tab=me", "description": "الملف الشخصي والاشتراك" }
+  ]
+}
