@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { Component, type ReactNode, useCallback, useEffect, useState } from "react";
 import { useApp } from "@/lib/appctx";
 import { api } from "@/lib/api";
 import { downloadBlob } from "@/lib/render";
@@ -35,6 +35,40 @@ type ShamcashSelection = {
   amount: number;
 };
 
+class ModalBoundary extends Component<{ children: ReactNode; onReset: () => void }, { error: string | null }> {
+  state = { error: null as string | null };
+
+  static getDerivedStateFromError(err: unknown) {
+    return { error: err instanceof Error ? err.message : "خطأ في نافذة شام كاش" };
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/80 p-4">
+          <div className="w-full max-w-sm rounded-2xl border border-magenta/40 bg-[#120d22] p-5 text-center">
+            <p className="font-display text-[15px] font-bold text-magenta">تعذر فتح نافذة شام كاش</p>
+            <p className="mt-2 font-mono text-[11px] text-cream/75" dir="ltr">
+              {this.state.error}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                this.setState({ error: null });
+                this.props.onReset();
+              }}
+              className="btn-neon mt-4 w-full rounded-xl py-2.5 text-[12.5px]"
+            >
+              إغلاق
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 function achievements(me: MeData, plan: string) {
   const list = [
     { title: "جامع المفضلة", icon: "heart", need: 3, now: me.favorites.length },
@@ -68,8 +102,10 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
   const [legalOpen, setLegalOpen] = useState(false);
   const [shamcashPkg, setShamcashPkg] = useState<ShamcashSelection | null>(null);
 
+  const userId = user?.id;
+
   const load = useCallback(async () => {
-    if (!user) {
+    if (!userId) {
       setMe(null);
       return;
     }
@@ -78,32 +114,32 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
       const r = await api<MeData>("/api/me");
       setMe(r);
       if (r.user) {
-        setUser({
-          ...user,
-          plan: r.user.plan,
-          credits: r.user.credits,
-          role: r.user.role,
-        });
+        setUser((prev) =>
+          prev
+            ? {
+                ...prev,
+                plan: r.user!.plan,
+                credits: r.user!.credits,
+                role: r.user!.role,
+              }
+            : prev,
+        );
       }
     } catch {
       setMe(null);
     } finally {
       setLoading(false);
     }
-  }, [user, setUser]);
+  }, [userId, setUser]);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
   const openShamcash = (pkg: ShamcashSelection) => {
-    if (!user?.id) {
+    if (!userId) {
       toast("تعذر تحديد حساب المستخدم. أعد تسجيل الدخول أولاً.", "err");
       openAuth();
-      return;
-    }
-    if (!SHAMCASH_RECEIVE_ACCOUNT.trim()) {
-      toast("حساب استقبال شام كاش غير مضبوط.", "err");
       return;
     }
     setShamcashPkg(pkg);
@@ -160,7 +196,7 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
       const r = await api<{ user: { plan: string; credits: number }; gateway: string }>("/api/billing", {
         body: { action: "plan", plan: target },
       });
-      setUser({ ...user, plan: r.user.plan, credits: r.user.credits });
+      setUser((prev) => (prev ? { ...prev, plan: r.user.plan, credits: r.user.credits } : prev));
       toast(
         target === "premium"
           ? `تم تفعيل Premium عبر بوابة ${r.gateway === "sandbox" ? "Sandbox التجريبية" : "Stripe"} · +500 نقطة`
@@ -182,7 +218,7 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
       const r = await api<{ user: { plan: string; credits: number }; gateway: string }>("/api/billing", {
         body: { action: "credits", pack: packId },
       });
-      setUser({ ...user, credits: r.user.credits });
+      setUser((prev) => (prev ? { ...prev, credits: r.user.credits } : prev));
       toast(`تمت إضافة الرصيد (${r.gateway === "sandbox" ? "وضع تجريبي" : "دفع حقيقي"})`, "ok");
       await load();
       onRefresh();
@@ -208,7 +244,6 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
 
   return (
     <div className="px-4 pt-1">
-      {/* identity */}
       <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-[#0c0a17] p-5">
         <span className="absolute -left-14 -top-16 h-44 w-44 rounded-full opacity-30 blur-3xl" style={{ background: user.avatarColor }} />
         <div className="relative flex items-center gap-3.5">
@@ -258,7 +293,6 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
         </div>
       </div>
 
-      {/* achievements */}
       {me && (
         <div className="mt-5">
           <SectionHead title="الإنجازات" subtitle="تُحسب تلقائيًا من نشاطك الحقيقي في التطبيق" icon="crown" />
@@ -282,7 +316,6 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
         </div>
       )}
 
-      {/* subscription */}
       <div className="mt-6">
         <SectionHead title="الاشتراكات والرصيد" subtitle="ترقية الحساب وشراء نقاط إضافية" icon="crown" />
         <div className="relative overflow-hidden rounded-2xl border border-gold/30 bg-gradient-to-br from-[#2a1c07] via-[#120e1c] to-[#0b0916] p-4">
@@ -335,9 +368,6 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
           <p className="mt-2 font-mono text-[10px] text-purple-200/80" dir="ltr">
             ShamCash Account: {SHAMCASH_RECEIVE_ACCOUNT}
           </p>
-          <p className="mt-1 text-[10px] leading-relaxed text-muted">
-            الدفع اليدوي عبر شام كاش يُسجّل للمراجعة والاعتماد الإداري في /admin؛ والترقية التجريبية تعمل فقط عند عدم وجود STRIPE_SECRET_KEY.
-          </p>
         </div>
 
         <div className="mt-3 grid grid-cols-3 gap-2">
@@ -366,7 +396,6 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
         </div>
       </div>
 
-      {/* panes */}
       <div className="mt-6">
         <div className="flex gap-1 rounded-xl border border-white/10 bg-[#0b0916] p-1">
           {[
@@ -487,7 +516,6 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
         </div>
       </div>
 
-      {/* credits ledger */}
       {me && me.creditLogs.length > 0 && (
         <div className="mt-6">
           <SectionHead title="حركة النقاط" subtitle="آخر العمليات على رصيدك" icon="coins" />
@@ -508,7 +536,6 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
         </div>
       )}
 
-      {/* orders */}
       {me && me.orders.length > 0 && (
         <div className="mt-6">
           <SectionHead title="سجل الطلبات" subtitle="الاشتراكات وباقات النقاط" icon="folder" />
@@ -529,7 +556,6 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
         </div>
       )}
 
-      {/* settings */}
       <div className="mt-6">
         <SectionHead title="الإعدادات والأمان" subtitle="إدارة الجلسة وبياناتك" icon="settings" />
         <div className="panel divide-y divide-white/6 overflow-hidden rounded-2xl">
@@ -570,18 +596,20 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
         </p>
       </div>
 
-      {shamcashPkg && user?.id && (
-        <ShamcashModal
-          userId={Number(user.id)}
-          packageKey={shamcashPkg.key}
-          label={shamcashPkg.label}
-          amount={shamcashPkg.amount}
-          receiveAccount={SHAMCASH_RECEIVE_ACCOUNT}
-          onClose={() => {
-            setShamcashPkg(null);
-            void load();
-          }}
-        />
+      {shamcashPkg && userId && (
+        <ModalBoundary onReset={() => setShamcashPkg(null)}>
+          <ShamcashModal
+            userId={Number(userId)}
+            packageKey={shamcashPkg.key}
+            label={shamcashPkg.label}
+            amount={shamcashPkg.amount}
+            receiveAccount={SHAMCASH_RECEIVE_ACCOUNT}
+            onClose={() => {
+              setShamcashPkg(null);
+              void load();
+            }}
+          />
+        </ModalBoundary>
       )}
 
       <Sheet open={legalOpen} onClose={() => setLegalOpen(false)} title="الخصوصية وشروط الاستخدام">
