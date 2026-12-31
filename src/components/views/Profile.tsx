@@ -7,14 +7,32 @@ import { Badge, Empty, Icon, Reveal, SectionHead, Sheet, Spinner, Stars } from "
 import { GameRow } from "@/components/Cards";
 import { ShamcashModal, type ShamcashPackageKey } from "@/components/ShamcashModal";
 
+const SHAMCASH_RECEIVE_ACCOUNT = "e97b85eb60808bec76dfe9a9e6955434";
+
 type MeData = {
-  user?: { id: number; username: string; email: string; plan: string; credits: number; role: string; avatarColor: string; bio: string; createdAt: string };
+  user?: {
+    id: number;
+    username: string;
+    email: string;
+    plan: string;
+    credits: number;
+    role: string;
+    avatarColor: string;
+    bio: string;
+    createdAt: string;
+  };
   favorites: { at: string; game: Game }[];
   downloads: { at: string; game: Game }[];
   ratings: { at: string; value: number; comment: string; game: Game }[];
   projects: Project[];
   creditLogs: { id: number; delta: number; reason: string; at: string }[];
   orders: { id: number; kind: string; label: string; credits: number; amount: number; status: string; at: string }[];
+};
+
+type ShamcashSelection = {
+  key: ShamcashPackageKey;
+  label: string;
+  amount: number;
 };
 
 function achievements(me: MeData, plan: string) {
@@ -35,11 +53,7 @@ const PACKS = [
   { id: "c1200", label: "1200 + 300 هدية", credits: 1500, price: 25 },
 ];
 
-function getShamcashPackMeta(packId: string, label: string, price: number): {
-  key: ShamcashPackageKey;
-  label: string;
-  amount: number;
-} {
+function getShamcashPackMeta(packId: string, label: string, price: number): ShamcashSelection {
   if (packId === "c100") return { key: "credits_100", label, amount: price };
   if (packId === "c400") return { key: "credits_460", label, amount: price };
   return { key: "credits_1500", label, amount: price };
@@ -52,11 +66,7 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
   const [pane, setPane] = useState<"favs" | "downloads" | "projects" | "ratings">("favs");
   const [busy, setBusy] = useState<string | null>(null);
   const [legalOpen, setLegalOpen] = useState(false);
-  const [shamcashPkg, setShamcashPkg] = useState<{
-    key: ShamcashPackageKey;
-    label: string;
-    amount: number;
-  } | null>(null);
+  const [shamcashPkg, setShamcashPkg] = useState<ShamcashSelection | null>(null);
 
   const load = useCallback(async () => {
     if (!user) {
@@ -67,16 +77,37 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
     try {
       const r = await api<MeData>("/api/me");
       setMe(r);
+      if (r.user) {
+        setUser({
+          ...user,
+          plan: r.user.plan,
+          credits: r.user.credits,
+          role: r.user.role,
+        });
+      }
     } catch {
       setMe(null);
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [user, setUser]);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  const openShamcash = (pkg: ShamcashSelection) => {
+    if (!user?.id) {
+      toast("تعذر تحديد حساب المستخدم. أعد تسجيل الدخول أولاً.", "err");
+      openAuth();
+      return;
+    }
+    if (!SHAMCASH_RECEIVE_ACCOUNT.trim()) {
+      toast("حساب استقبال شام كاش غير مضبوط.", "err");
+      return;
+    }
+    setShamcashPkg(pkg);
+  };
 
   if (!user) {
     return (
@@ -89,7 +120,7 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
           <p className="mx-auto mt-2 max-w-[38ch] text-[12.5px] leading-relaxed text-cream/70">
             سجّل الدخول لتحصل على 60 نقطة مجانية، وتحفظ مفضلتك وسجل تحميلاتك ومشاريعك المولّدة بالذكاء الاصطناعي.
           </p>
-          <button onClick={openAuth} className="btn-neon mt-4 w-full rounded-xl py-3 text-[13.5px]">
+          <button type="button" onClick={openAuth} className="btn-neon mt-4 w-full rounded-xl py-3 text-[13.5px]">
             إنشاء حساب / تسجيل الدخول
           </button>
         </div>
@@ -136,7 +167,8 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
           : "تم تحويل الحساب إلى المجاني",
         "ok",
       );
-      load();
+      await load();
+      onRefresh();
     } catch (e) {
       toast(e instanceof Error ? e.message : "خطأ", "err");
     } finally {
@@ -152,7 +184,8 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
       });
       setUser({ ...user, credits: r.user.credits });
       toast(`تمت إضافة الرصيد (${r.gateway === "sandbox" ? "وضع تجريبي" : "دفع حقيقي"})`, "ok");
-      load();
+      await load();
+      onRefresh();
     } catch (e) {
       toast(e instanceof Error ? e.message : "خطأ", "err");
     } finally {
@@ -179,7 +212,10 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
       <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-[#0c0a17] p-5">
         <span className="absolute -left-14 -top-16 h-44 w-44 rounded-full opacity-30 blur-3xl" style={{ background: user.avatarColor }} />
         <div className="relative flex items-center gap-3.5">
-          <span className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl text-[26px] font-black text-black shadow-lg" style={{ background: user.avatarColor }}>
+          <span
+            className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl text-[26px] font-black text-black shadow-lg"
+            style={{ background: user.avatarColor }}
+          >
             {user.username.charAt(0)}
           </span>
           <div className="min-w-0 flex-1">
@@ -197,7 +233,9 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
             <p className="mt-0.5 truncate font-mono text-[11px] text-muted" dir="ltr">
               {user.email}
             </p>
-            <p className="mt-1 text-[11px] text-muted">عضو منذ {new Date(user.createdAt).toLocaleDateString("ar-EG", { month: "long", year: "numeric" })}</p>
+            <p className="mt-1 text-[11px] text-muted">
+              عضو منذ {new Date(user.createdAt).toLocaleDateString("ar-EG", { month: "long", year: "numeric" })}
+            </p>
           </div>
         </div>
 
@@ -209,7 +247,10 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
             <span className="font-mono text-[20px] font-black text-lime">{user.credits}</span>
           </div>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-black/50">
-            <div className="h-full rounded-full bg-gradient-to-l from-lime to-neon transition-all duration-700" style={{ width: `${creditPct}%` }} />
+            <div
+              className="h-full rounded-full bg-gradient-to-l from-lime to-neon transition-all duration-700"
+              style={{ width: `${creditPct}%` }}
+            />
           </div>
           <p className="mt-1.5 text-[10.5px] text-muted">
             {plan ? "رصيد Premium يُجدَّد شهريًا + تكلفة الأدوات بالنصف" : "الحساب المجاني: 60 نقطة ترحيبية، تكلفة الأدوات كاملة"}
@@ -233,9 +274,7 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
                   <Icon name={a.icon} className="h-4 w-4" />
                 </span>
                 <p className="mt-1.5 text-[10.5px] font-bold leading-tight">{a.title}</p>
-                <p className="mt-0.5 font-mono text-[9px] text-muted">
-                  {a.done ? "مفتوح" : `${a.now}/${a.need}`}
-                </p>
+                <p className="mt-0.5 font-mono text-[9px] text-muted">{a.done ? "مفتوح" : `${a.now}/${a.need}`}</p>
                 {a.done && <span className="absolute -left-6 -top-6 h-12 w-12 rounded-full bg-lime/25 blur-xl" />}
               </div>
             ))}
@@ -250,45 +289,61 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
           <Badge tone="gold">GAMEVERSE PREMIUM</Badge>
           <h3 className="mt-2 font-display text-[18px] font-black">7$ شهريًا · ألغِ في أي وقت</h3>
           <ul className="mt-2.5 space-y-1.5">
-            {["500 نقطة شهريًا تُجدَّد تلقائيًا", "نصف تكلفة النقاط لكل أدوات AI", "أولوية في طابور التوليد وجودة أعلى", "تصدير بدون علامة مائية", "شارة Premium ودعم أولوية"].map((p) => (
+            {[
+              "500 نقطة شهريًا تُجدَّد تلقائيًا",
+              "نصف تكلفة النقاط لكل أدوات AI",
+              "أولوية في طابور التوليد وجودة أعلى",
+              "تصدير بدون علامة مائية",
+              "شارة Premium ودعم أولوية",
+            ].map((p) => (
               <li key={p} className="flex items-start gap-2 text-[12px] text-cream/80">
                 <Icon name="check" className="mt-[3px] h-3.5 w-3.5 shrink-0 text-gold" strokeWidth={3} />
                 {p}
               </li>
             ))}
           </ul>
+
           <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-            {plan ? (
-              <button type="button" onClick={() => upgrade("free")} disabled={busy === "plan"} className="btn-ghost flex-1 rounded-xl py-2.5 text-[12.5px] font-bold text-magenta">
-                {busy === "plan" ? <Spinner className="mx-auto h-4 w-4" /> : "إلغاء الاشتراك"}
-              </button>
-            ) : (
-              <button type="button" onClick={() => upgrade("premium")} disabled={busy === "plan"} className="btn-neon flex-1 rounded-xl py-2.5 text-[13px]">
-                {busy === "plan" ? <Spinner className="mx-auto h-4 w-4" /> : "الترقية إلى Premium"}
-              </button>
-            )}
             <button
               type="button"
-              onClick={() => setShamcashPkg({ key: "plan_premium", label: "Premium شهري", amount: 7 })}
-              className="rounded-xl border border-purple-400/50 bg-purple-600/90 px-4 py-2.5 text-[12.5px] font-bold text-white transition hover:bg-purple-500"
+              onClick={() => openShamcash({ key: "plan_premium", label: "Premium شهري", amount: 7 })}
+              className="rounded-xl border border-purple-400/50 bg-purple-600/90 px-4 py-2.5 text-[13px] font-bold text-white transition hover:bg-purple-500"
             >
               الدفع عبر شام كاش ($7)
             </button>
+            {plan ? (
+              <button
+                type="button"
+                onClick={() => upgrade("free")}
+                disabled={busy === "plan"}
+                className="btn-ghost flex-1 rounded-xl py-2.5 text-[12.5px] font-bold text-magenta"
+              >
+                {busy === "plan" ? <Spinner className="mx-auto h-4 w-4" /> : "إلغاء الاشتراك"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => upgrade("premium")}
+                disabled={busy === "plan"}
+                className="btn-neon flex-1 rounded-xl py-2.5 text-[13px]"
+              >
+                {busy === "plan" ? <Spinner className="mx-auto h-4 w-4" /> : "الترقية إلى Premium (تجريبي)"}
+              </button>
+            )}
           </div>
-          <p className="mt-2 text-[10px] leading-relaxed text-muted">
-            الدفع يعمل عبر Stripe عند ضبط المفتاح <span className="font-mono">STRIPE_SECRET_KEY</span>، أو يدويًا عبر شام كاش مع اعتماد إداري للطلب.
+
+          <p className="mt-2 font-mono text-[10px] text-purple-200/80" dir="ltr">
+            ShamCash Account: {SHAMCASH_RECEIVE_ACCOUNT}
+          </p>
+          <p className="mt-1 text-[10px] leading-relaxed text-muted">
+            الدفع اليدوي عبر شام كاش يُسجّل للمراجعة والاعتماد الإداري في /admin؛ والترقية التجريبية تعمل فقط عند عدم وجود STRIPE_SECRET_KEY.
           </p>
         </div>
 
         <div className="mt-3 grid grid-cols-3 gap-2">
           {PACKS.map((p) => (
             <div key={p.id} className="panel card-lift flex flex-col justify-between rounded-2xl px-2 py-3 text-center">
-              <button
-                type="button"
-                onClick={() => buy(p.id)}
-                disabled={busy === p.id}
-                className="w-full disabled:opacity-60"
-              >
+              <button type="button" onClick={() => buy(p.id)} disabled={busy === p.id} className="w-full disabled:opacity-60">
                 {busy === p.id ? (
                   <Spinner className="mx-auto h-4 w-4" />
                 ) : (
@@ -301,7 +356,7 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
               </button>
               <button
                 type="button"
-                onClick={() => setShamcashPkg(getShamcashPackMeta(p.id, p.label, p.price))}
+                onClick={() => openShamcash(getShamcashPackMeta(p.id, p.label, p.price))}
                 className="mt-2 w-full rounded-lg border border-purple-500/40 bg-purple-950/50 py-1 text-[10px] font-bold text-purple-200 hover:border-purple-400"
               >
                 شام كاش
@@ -376,9 +431,17 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
             me?.projects.length ? (
               <div className="space-y-2">
                 {me.projects.map((p) => (
-                  <button key={p.id} type="button" onClick={() => openTool(p.kind)} className="panel card-lift flex w-full items-center gap-3 rounded-2xl p-3 text-right">
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => openTool(p.kind)}
+                    className="panel card-lift flex w-full items-center gap-3 rounded-2xl p-3 text-right"
+                  >
                     <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-black/50 text-neon">
-                      <Icon name={p.kind === "game" ? "gamepad" : p.kind === "video" ? "video" : p.kind === "music" ? "music" : "image"} className="h-[18px] w-[18px]" />
+                      <Icon
+                        name={p.kind === "game" ? "gamepad" : p.kind === "video" ? "video" : p.kind === "music" ? "music" : "image"}
+                        className="h-[18px] w-[18px]"
+                      />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="line-clamp-1 block text-[13px] font-bold">{p.title}</span>
@@ -404,11 +467,17 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
                       <span className="line-clamp-1 block text-[12.5px] font-bold">{r.game.title}</span>
                       <Stars value={r.value} size={11} />
                     </span>
-                    <button type="button" onClick={() => openGame(r.game)} className="shrink-0 rounded-lg border border-neon/35 bg-neon/10 px-2.5 py-1.5 text-[11px] font-bold text-neon">
+                    <button
+                      type="button"
+                      onClick={() => openGame(r.game)}
+                      className="shrink-0 rounded-lg border border-neon/35 bg-neon/10 px-2.5 py-1.5 text-[11px] font-bold text-neon"
+                    >
                       فتح
                     </button>
                   </div>
-                  {r.comment && <p className="mt-2 rounded-lg bg-black/35 px-2.5 py-2 text-[11.5px] leading-relaxed text-cream/70">{r.comment}</p>}
+                  {r.comment && (
+                    <p className="mt-2 rounded-lg bg-black/35 px-2.5 py-2 text-[11.5px] leading-relaxed text-cream/70">{r.comment}</p>
+                  )}
                 </div>
               ))}
             </div>
@@ -481,7 +550,11 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
             <span className="flex-1 text-[12.5px] font-bold">تصدير نسخة من بياناتي (JSON)</span>
             <Icon name="chevron" className="h-4 w-4 text-muted" />
           </button>
-          <button type="button" onClick={() => requireAuth() && setLegalOpen(true)} className="flex w-full items-center gap-3 px-3.5 py-3 text-right transition hover:bg-white/4">
+          <button
+            type="button"
+            onClick={() => requireAuth() && setLegalOpen(true)}
+            className="flex w-full items-center gap-3 px-3.5 py-3 text-right transition hover:bg-white/4"
+          >
             <Icon name="lock" className="h-4 w-4 text-gold" />
             <span className="flex-1 text-[12.5px] font-bold">الخصوصية وشروط الاستخدام</span>
             <Icon name="chevron" className="h-4 w-4 text-muted" />
@@ -503,33 +576,35 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
           packageKey={shamcashPkg.key}
           label={shamcashPkg.label}
           amount={shamcashPkg.amount}
-          receiveAccount="E97b85eb60808bec76dfe9a9e6955434"
-          onClose={() => setShamcashPkg(null)}
+          receiveAccount={SHAMCASH_RECEIVE_ACCOUNT}
+          onClose={() => {
+            setShamcashPkg(null);
+            void load();
+          }}
         />
       )}
 
       <Sheet open={legalOpen} onClose={() => setLegalOpen(false)} title="الخصوصية وشروط الاستخدام">
         <div className="space-y-3 text-[12.5px] leading-relaxed text-cream/75">
           <p>
-            <strong className="text-cream">البيانات التي نجمعها:</strong> البريد الإلكتروني واسم المستخدم وكلمة مرور مُجزّأة (scrypt +
-            ملح عشوائي) وسجل التحميلات والتقييمات والمشاريع التي تولّدها. لا نطلب بيانات دفع؛ عمليات الشراء تُسجَّل كطلبات في قاعدة
-            البيانات فقط.
+            <strong className="text-cream">البيانات التي نجمعها:</strong> البريد الإلكتروني واسم المستخدم وكلمة مرور مُجزّأة (scrypt + ملح عشوائي) وسجل
+            التحميلات والتقييمات والمشاريع التي تولّدها. لا نطلب بيانات دفع؛ عمليات الشراء تُسجَّل كطلبات في قاعدة البيانات فقط.
           </p>
           <p>
-            <strong className="text-cream">أمان الجلسات:</strong> تُخزَّن الجلسة في كوكيز <span className="font-mono">httpOnly</span> مع
-            صلاحية 30 يومًا، وتُحذف فور تسجيل الخروج.
+            <strong className="text-cream">أمان الجلسات:</strong> تُخزَّن الجلسة في كوكيز <span className="font-mono">httpOnly</span> مع صلاحية 30
+            يومًا، وتُحذف فور تسجيل الخروج.
           </p>
           <p>
-            <strong className="text-cream">روابط التحميل:</strong> كل الألعاب والتطبيقات تُحمَّل من متاجر رسمية (Steam / Google Play) أو من
-            ملفات APK موقّعة عند توفر ترخيص التوزيع. لا نوزّع محتوى محميًّا بدون إذن.
+            <strong className="text-cream">روابط التحميل:</strong> كل الألعاب والتطبيقات تُحمَّل من متاجر رسمية (Steam / Google Play) أو من ملفات
+            APK موقّعة عند توفر ترخيص التوزيع. لا نوزّع محتوى محميًّا بدون إذن.
           </p>
           <p>
-            <strong className="text-cream">محتوى الذكاء الاصطناعي:</strong> المشاريع التي تولّدها ملكك، ويمكنك تصديرها في أي وقت. يُمنع
-            استخدام الأدوات لإنتاج محتوى مسيء أو مضلِّل، ويُمكن للمدير إيقاف أي حساب يخالف ذلك.
+            <strong className="text-cream">محتوى الذكاء الاصطناعي:</strong> المشاريع التي تولّدها ملكك، ويمكنك تصديرها في أي وقت. يُمنع استخدام
+            الأدوات لإنتاج محتوى مسيء أو مضلِّل، ويُمكن للمدير إيقاف أي حساب يخالف ذلك.
           </p>
           <p>
-            <strong className="text-cream">النقاط والاشتراكات:</strong> رصيد النقاط يُستهلك عند كل عملية توليد حسب تكلفة الأداة، ويمكن
-            شراؤه أو الحصول عليه عبر اشتراك Premium. الطلبات قابلة للاسترداد خلال 7 أيام عبر الدعم.
+            <strong className="text-cream">النقاط والاشتراكات:</strong> رصيد النقاط يُستهلك عند كل عملية توليد حسب تكلفة الأداة، ويمكن شراؤه أو
+            الحصول عليه عبر اشتراك Premium. الطلبات قابلة للاسترداد خلال 7 أيام عبر الدعم.
           </p>
         </div>
       </Sheet>
