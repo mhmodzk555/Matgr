@@ -60,10 +60,11 @@ jobs:
             }
           }
           EOF
+          npm install --no-save --no-audit --no-fund @capacitor/core @capacitor/cli @capacitor/android
           if [ ! -d "android" ]; then
-            npx cap add android "Gameverse AI" "com.gameverse.ai"
+            ./node_modules/.bin/cap add android "Gameverse AI" "com.gameverse.ai"
           fi
-          npx cap sync android
+          ./node_modules/.bin/cap sync android
 
       - name: Ensure internet permission
         run: |
