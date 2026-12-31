@@ -49,20 +49,22 @@ jobs:
             </body>
           </html>
           EOF
-          rm -f capacitor.config.ts capacitor.config.mjs
-          cat > capacitor.config.json <<EOF
-          {
-            "appId": "com.gameverse.ai",
-            "appName": "Gameverse AI",
-            "webDir": "www",
-            "server": {
-              "url": "$MATGR_URL",
-              "cleartext": false
-            }
-          }
-          EOF
-          ls -la capacitor.config.json
+          rm -f capacitor.config.ts capacitor.config.mjs capacitor.config.cjs capacitor.config.json
           npm install --no-save --no-audit --no-fund @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          ./node_modules/.bin/cap init "Gameverse AI" "com.gameverse.ai" --web-dir www
+          node -e '
+            const fs = require("fs");
+            const file = fs.existsSync("capacitor.config.json") ? "capacitor.config.json" : null;
+            if (file) {
+              const cfg = JSON.parse(fs.readFileSync(file, "utf8"));
+              cfg.appId = "com.gameverse.ai";
+              cfg.appName = "Gameverse AI";
+              cfg.webDir = "www";
+              cfg.server = { url: process.env.MATGR_URL, cleartext: false };
+              fs.writeFileSync(file, JSON.stringify(cfg, null, 2));
+              console.log("Wrote", file, fs.readFileSync(file, "utf8"));
+            }
+          '
           if [ ! -d "android" ]; then
             ./node_modules/.bin/cap add android
           fi
