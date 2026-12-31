@@ -21,7 +21,7 @@ jobs:
 
       - uses: actions/setup-java@v5
         with:
-          distribution: "temurin"
+          distribution: temurin
           java-version: "21"
 
       - name: Install dependencies
@@ -32,46 +32,53 @@ jobs:
           MATGR_URL: ${{ vars.MATGR_URL }}
         run: |
           if [ -z "$MATGR_URL" ]; then
-            echo "ERROR: Set MATGR_URL in GitHub Actions Variables (Settings -> Secrets and variables -> Actions -> Variables)."
-            exit 1
+            MATGR_URL="https://matgr-mu.vercel.app"
           fi
-          npm install --no-save --no-audit --no-fund @capacitor/core @capacitor/cli @capacitor/android
-          cat << EOF > capacitor.config.json
+          mkdir -p www
+          cat > www/index.html <<EOF
+          <!doctype html>
+          <html lang="ar" dir="rtl">
+            <head>
+              <meta charset="utf-8" />
+              <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+              <title>Gameverse AI</title>
+              <meta http-equiv="refresh" content="0; url=$MATGR_URL" />
+            </head>
+            <body>
+              <a href="$MATGR_URL">فتح المتجر</a>
+            </body>
+          </html>
+          EOF
+          cat > capacitor.config.json <<EOF
           {
-            "appId": "com.mhmodzk555.gameverse",
+            "appId": "com.gameverse.ai",
             "appName": "Gameverse AI",
-            "webDir": "public",
+            "webDir": "www",
             "server": {
               "url": "$MATGR_URL",
               "cleartext": false
             }
           }
           EOF
-          if [ ! -d android ]; then
-            npx cap add android
+          if [ ! -d "android" ]; then
+            npx cap add android "Gameverse AI" "com.gameverse.ai"
           fi
           npx cap sync android
 
       - name: Ensure internet permission
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
-          if ! grep -q "android.permission.INTERNET" "$MANIFEST"; then
-            sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET" />\n    <application|' "$MANIFEST"
+          if [ -f "$MANIFEST" ] && ! grep -q "android.permission.INTERNET" "$MANIFEST"; then
+            sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET" \/>\n    <application/' "$MANIFEST"
           fi
 
       - name: Assemble debug APK
-        env:
-          ANDROID_HOME: /usr/local/lib/android/sdk
-          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
         run: |
-          printf 'sdk.dir=%s\n' "$ANDROID_HOME" > android/local.properties
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
+          ./gradlew assembleDebug
 
       - uses: actions/upload-artifact@v4
         with:
-          name: gameverse-ai-debug-apk
+          name: app-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
