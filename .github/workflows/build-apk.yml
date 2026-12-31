@@ -31,9 +31,9 @@ jobs:
         env:
           MATGR_URL: ${{ vars.MATGR_URL }}
         run: |
-          if [ -z "$MATGR_URL" ]; then
-            MATGR_URL="https://matgr-mu.vercel.app"
-          fi
+          TARGET_URL="${MATGR_URL:-https://matgr-mu.vercel.app}"
+          TARGET_HOST="$(node -e "console.log(new URL(process.argv[1]).hostname)" "$TARGET_URL")"
+
           mkdir -p www
           cat > www/index.html <<EOF
           <!doctype html>
@@ -42,39 +42,72 @@ jobs:
               <meta charset="utf-8" />
               <meta name="viewport" content="width=device-width, initial-scale=1.0" />
               <title>Gameverse AI</title>
-              <meta http-equiv="refresh" content="0; url=$MATGR_URL" />
             </head>
             <body>
-              <a href="$MATGR_URL">فتح المتجر</a>
+              <p>جاري تحميل Gameverse AI...</p>
             </body>
           </html>
           EOF
+
           rm -f capacitor.config.ts capacitor.config.mjs capacitor.config.cjs capacitor.config.json
           npm install --no-save --no-audit --no-fund @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           ./node_modules/.bin/cap init "Gameverse AI" "com.gameverse.ai" --web-dir www
-          node -e '
+
+          TARGET_URL="$TARGET_URL" TARGET_HOST="$TARGET_HOST" node -e '
             const fs = require("fs");
-            const file = fs.existsSync("capacitor.config.json") ? "capacitor.config.json" : null;
-            if (file) {
-              const cfg = JSON.parse(fs.readFileSync(file, "utf8"));
-              cfg.appId = "com.gameverse.ai";
-              cfg.appName = "Gameverse AI";
-              cfg.webDir = "www";
-              cfg.server = { url: process.env.MATGR_URL, cleartext: false };
-              fs.writeFileSync(file, JSON.stringify(cfg, null, 2));
-              console.log("Wrote", file, fs.readFileSync(file, "utf8"));
-            }
+            const file = "capacitor.config.json";
+            const cfg = JSON.parse(fs.readFileSync(file, "utf8"));
+            cfg.appId = "com.gameverse.ai";
+            cfg.appName = "Gameverse AI";
+            cfg.webDir = "www";
+            cfg.server = {
+              url: process.env.TARGET_URL,
+              hostname: process.env.TARGET_HOST,
+              cleartext: false,
+              allowNavigation: [process.env.TARGET_HOST, "*.vercel.app"]
+            };
+            fs.writeFileSync(file, JSON.stringify(cfg, null, 2));
+            console.log(fs.readFileSync(file, "utf8"));
           '
+
           if [ ! -d "android" ]; then
             ./node_modules/.bin/cap add android
           fi
           ./node_modules/.bin/cap sync android
 
-      - name: Ensure internet permission
+      - name: Ensure internet permission and cookie support
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           if [ -f "$MANIFEST" ] && ! grep -q "android.permission.INTERNET" "$MANIFEST"; then
             sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET" \/>\n    <application/' "$MANIFEST"
+          fi
+
+          MAIN_JAVA=$(find android/app/src/main -name "MainActivity.java" | head -n 1)
+          if [ -n "$MAIN_JAVA" ] && ! grep -q "CookieManager" "$MAIN_JAVA"; then
+            python3 - <<'PY'
+from pathlib import Path
+p = Path("android/app/src/main/java/com/gameverse/ai/MainActivity.java")
+if p.exists():
+    txt = p.read_text(encoding="utf-8")
+    if "import android.webkit.CookieManager;" not in txt:
+        txt = txt.replace("import com.getcapacitor.BridgeActivity;", "import android.webkit.CookieManager;\nimport android.os.Bundle;\nimport com.getcapacitor.BridgeActivity;")
+    if "onCreate(" not in txt:
+        txt = txt.replace(
+            "public class MainActivity extends BridgeActivity {}",
+            """public class MainActivity extends BridgeActivity {
+  @Override
+  public void onCreate(Bundle savedInstanceState) {
+    super.onCreate(savedInstanceState);
+    CookieManager cm = CookieManager.getInstance();
+    cm.setAcceptCookie(true);
+    if (this.bridge != null && this.bridge.getWebView() != null) {
+      cm.setAcceptThirdPartyCookies(this.bridge.getWebView(), true);
+    }
+  }
+}"""
+        )
+    p.write_text(txt, encoding="utf-8")
+PY
           fi
 
       - name: Assemble debug APK
