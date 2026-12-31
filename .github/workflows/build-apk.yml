@@ -53,21 +53,24 @@ jobs:
           npm install --no-save --no-audit --no-fund @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           ./node_modules/.bin/cap init "Gameverse AI" "com.gameverse.ai" --web-dir www
 
-          TARGET_URL="$TARGET_URL" TARGET_HOST="$TARGET_HOST" node -e '
-            const fs = require("fs");
-            const file = "capacitor.config.json";
-            const cfg = JSON.parse(fs.readFileSync(file, "utf8"));
-            cfg.appId = "com.gameverse.ai";
-            cfg.appName = "Gameverse AI";
-            cfg.webDir = "www";
-            cfg.server = {
-              url: process.env.TARGET_URL,
-              hostname: process.env.TARGET_HOST,
+          rm -f capacitor.config.json
+          cat > capacitor.config.ts <<EOF
+          import type { CapacitorConfig } from '@capacitor/cli';
+
+          const config: CapacitorConfig = {
+            appId: 'com.gameverse.ai',
+            appName: 'Gameverse AI',
+            webDir: 'www',
+            server: {
+              url: '${TARGET_URL}',
+              hostname: '${TARGET_HOST}',
               cleartext: false,
-              allowNavigation: [process.env.TARGET_HOST, "*.vercel.app"]
-            };
-            fs.writeFileSync(file, JSON.stringify(cfg, null, 2));
-          '
+              allowNavigation: ['${TARGET_HOST}', '*.vercel.app']
+            }
+          };
+
+          export default config;
+          EOF
 
           if [ ! -d "android" ]; then
             ./node_modules/.bin/cap add android
