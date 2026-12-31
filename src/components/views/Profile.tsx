@@ -1,5 +1,3 @@
-"use client";
-
 import { useCallback, useEffect, useState } from "react";
 import { useApp } from "@/lib/appctx";
 import { api } from "@/lib/api";
@@ -7,6 +5,7 @@ import { downloadBlob } from "@/lib/render";
 import type { Bootstrap, Game, Project } from "@/lib/types";
 import { Badge, Empty, Icon, Reveal, SectionHead, Sheet, Spinner, Stars } from "@/components/ui";
 import { GameRow } from "@/components/Cards";
+import { ShamcashModal, type ShamcashPackageKey } from "@/components/ShamcashModal";
 
 type MeData = {
   user?: { id: number; username: string; email: string; plan: string; credits: number; role: string; avatarColor: string; bio: string; createdAt: string };
@@ -36,6 +35,16 @@ const PACKS = [
   { id: "c1200", label: "1200 + 300 هدية", credits: 1500, price: 25 },
 ];
 
+function getShamcashPackMeta(packId: string, label: string, price: number): {
+  key: ShamcashPackageKey;
+  label: string;
+  amount: number;
+} {
+  if (packId === "c100") return { key: "credits_100", label, amount: price };
+  if (packId === "c400") return { key: "credits_460", label, amount: price };
+  return { key: "credits_1500", label, amount: price };
+}
+
 export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () => void }) {
   const { user, setUser, openAuth, openGame, openTool, toast, setTab, requireAuth } = useApp();
   const [me, setMe] = useState<MeData | null>(null);
@@ -43,6 +52,11 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
   const [pane, setPane] = useState<"favs" | "downloads" | "projects" | "ratings">("favs");
   const [busy, setBusy] = useState<string | null>(null);
   const [legalOpen, setLegalOpen] = useState(false);
+  const [shamcashPkg, setShamcashPkg] = useState<{
+    key: ShamcashPackageKey;
+    label: string;
+    amount: number;
+  } | null>(null);
 
   const load = useCallback(async () => {
     if (!user) {
@@ -243,41 +257,56 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
               </li>
             ))}
           </ul>
-          <div className="mt-3 flex gap-2">
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
             {plan ? (
-              <button onClick={() => upgrade("free")} disabled={busy === "plan"} className="btn-ghost flex-1 rounded-xl py-2.5 text-[12.5px] font-bold text-magenta">
+              <button type="button" onClick={() => upgrade("free")} disabled={busy === "plan"} className="btn-ghost flex-1 rounded-xl py-2.5 text-[12.5px] font-bold text-magenta">
                 {busy === "plan" ? <Spinner className="mx-auto h-4 w-4" /> : "إلغاء الاشتراك"}
               </button>
             ) : (
-              <button onClick={() => upgrade("premium")} disabled={busy === "plan"} className="btn-neon flex-1 rounded-xl py-2.5 text-[13px]">
+              <button type="button" onClick={() => upgrade("premium")} disabled={busy === "plan"} className="btn-neon flex-1 rounded-xl py-2.5 text-[13px]">
                 {busy === "plan" ? <Spinner className="mx-auto h-4 w-4" /> : "الترقية إلى Premium"}
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setShamcashPkg({ key: "plan_premium", label: "Premium شهري", amount: 7 })}
+              className="rounded-xl border border-purple-400/50 bg-purple-600/90 px-4 py-2.5 text-[12.5px] font-bold text-white transition hover:bg-purple-500"
+            >
+              الدفع عبر شام كاش ($7)
+            </button>
           </div>
           <p className="mt-2 text-[10px] leading-relaxed text-muted">
-            الدفع يعمل عبر Stripe عند ضبط المفتاح <span className="font-mono">STRIPE_SECRET_KEY</span>، وإلا يُفعَّل الطلب في وضع Sandbox
-            التجريبي مع تسجيله في قاعدة البيانات.
+            الدفع يعمل عبر Stripe عند ضبط المفتاح <span className="font-mono">STRIPE_SECRET_KEY</span>، أو يدويًا عبر شام كاش مع اعتماد إداري للطلب.
           </p>
         </div>
 
         <div className="mt-3 grid grid-cols-3 gap-2">
           {PACKS.map((p) => (
-            <button
-              key={p.id}
-              onClick={() => buy(p.id)}
-              disabled={busy === p.id}
-              className="panel card-lift rounded-2xl px-2 py-3 text-center disabled:opacity-60"
-            >
-              {busy === p.id ? (
-                <Spinner className="mx-auto h-4 w-4" />
-              ) : (
-                <>
-                  <p className="font-mono text-[17px] font-black text-neon">{p.credits}</p>
-                  <p className="mt-0.5 text-[10px] leading-tight text-muted">{p.label}</p>
-                  <p className="mt-1.5 rounded-lg bg-lime/15 py-1 font-mono text-[11px] font-bold text-lime">{p.price}$</p>
-                </>
-              )}
-            </button>
+            <div key={p.id} className="panel card-lift flex flex-col justify-between rounded-2xl px-2 py-3 text-center">
+              <button
+                type="button"
+                onClick={() => buy(p.id)}
+                disabled={busy === p.id}
+                className="w-full disabled:opacity-60"
+              >
+                {busy === p.id ? (
+                  <Spinner className="mx-auto h-4 w-4" />
+                ) : (
+                  <>
+                    <p className="font-mono text-[17px] font-black text-neon">{p.credits}</p>
+                    <p className="mt-0.5 text-[10px] leading-tight text-muted">{p.label}</p>
+                    <p className="mt-1.5 rounded-lg bg-lime/15 py-1 font-mono text-[11px] font-bold text-lime">{p.price}$</p>
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShamcashPkg(getShamcashPackMeta(p.id, p.label, p.price))}
+                className="mt-2 w-full rounded-lg border border-purple-500/40 bg-purple-950/50 py-1 text-[10px] font-bold text-purple-200 hover:border-purple-400"
+              >
+                شام كاش
+              </button>
+            </div>
           ))}
         </div>
       </div>
@@ -293,6 +322,7 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
           ].map((t) => (
             <button
               key={t.id}
+              type="button"
               onClick={() => setPane(t.id as typeof pane)}
               className={`flex flex-1 flex-col items-center gap-0.5 rounded-lg py-2 text-[10.5px] font-bold transition ${
                 pane === t.id ? "bg-gradient-to-l from-violet to-neon text-black" : "text-muted"
@@ -346,7 +376,7 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
             me?.projects.length ? (
               <div className="space-y-2">
                 {me.projects.map((p) => (
-                  <button key={p.id} onClick={() => openTool(p.kind)} className="panel card-lift flex w-full items-center gap-3 rounded-2xl p-3 text-right">
+                  <button key={p.id} type="button" onClick={() => openTool(p.kind)} className="panel card-lift flex w-full items-center gap-3 rounded-2xl p-3 text-right">
                     <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-black/50 text-neon">
                       <Icon name={p.kind === "game" ? "gamepad" : p.kind === "video" ? "video" : p.kind === "music" ? "music" : "image"} className="h-[18px] w-[18px]" />
                     </span>
@@ -374,7 +404,7 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
                       <span className="line-clamp-1 block text-[12.5px] font-bold">{r.game.title}</span>
                       <Stars value={r.value} size={11} />
                     </span>
-                    <button onClick={() => openGame(r.game)} className="shrink-0 rounded-lg border border-neon/35 bg-neon/10 px-2.5 py-1.5 text-[11px] font-bold text-neon">
+                    <button type="button" onClick={() => openGame(r.game)} className="shrink-0 rounded-lg border border-neon/35 bg-neon/10 px-2.5 py-1.5 text-[11px] font-bold text-neon">
                       فتح
                     </button>
                   </div>
@@ -441,22 +471,22 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
               <Icon name="chevron" className="h-4 w-4 text-muted" />
             </a>
           )}
-          <button onClick={() => setTab("studio")} className="flex w-full items-center gap-3 px-3.5 py-3 text-right transition hover:bg-white/4">
+          <button type="button" onClick={() => setTab("studio")} className="flex w-full items-center gap-3 px-3.5 py-3 text-right transition hover:bg-white/4">
             <Icon name="sparkles" className="h-4 w-4 text-violet2" />
             <span className="flex-1 text-[12.5px] font-bold">فتح استوديو الذكاء الاصطناعي</span>
             <Icon name="chevron" className="h-4 w-4 text-muted" />
           </button>
-          <button onClick={exportData} className="flex w-full items-center gap-3 px-3.5 py-3 text-right transition hover:bg-white/4">
+          <button type="button" onClick={exportData} className="flex w-full items-center gap-3 px-3.5 py-3 text-right transition hover:bg-white/4">
             <Icon name="download" className="h-4 w-4 text-lime" />
             <span className="flex-1 text-[12.5px] font-bold">تصدير نسخة من بياناتي (JSON)</span>
             <Icon name="chevron" className="h-4 w-4 text-muted" />
           </button>
-          <button onClick={() => requireAuth() && setLegalOpen(true)} className="flex w-full items-center gap-3 px-3.5 py-3 text-right transition hover:bg-white/4">
+          <button type="button" onClick={() => requireAuth() && setLegalOpen(true)} className="flex w-full items-center gap-3 px-3.5 py-3 text-right transition hover:bg-white/4">
             <Icon name="lock" className="h-4 w-4 text-gold" />
             <span className="flex-1 text-[12.5px] font-bold">الخصوصية وشروط الاستخدام</span>
             <Icon name="chevron" className="h-4 w-4 text-muted" />
           </button>
-          <button onClick={logout} className="flex w-full items-center gap-3 px-3.5 py-3 text-right transition hover:bg-magenta/10">
+          <button type="button" onClick={logout} className="flex w-full items-center gap-3 px-3.5 py-3 text-right transition hover:bg-magenta/10">
             <Icon name="logout" className="h-4 w-4 text-magenta" />
             <span className="flex-1 text-[12.5px] font-bold text-magenta">تسجيل الخروج</span>
           </button>
@@ -466,6 +496,17 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
           GAMEVERSE AI · v1.0.0 · ANDROID BUILD
         </p>
       </div>
+
+      {shamcashPkg && user?.id && (
+        <ShamcashModal
+          userId={Number(user.id)}
+          packageKey={shamcashPkg.key}
+          label={shamcashPkg.label}
+          amount={shamcashPkg.amount}
+          receiveAccount="E97b85eb60808bec76dfe9a9e6955434"
+          onClose={() => setShamcashPkg(null)}
+        />
+      )}
 
       <Sheet open={legalOpen} onClose={() => setLegalOpen(false)} title="الخصوصية وشروط الاستخدام">
         <div className="space-y-3 text-[12.5px] leading-relaxed text-cream/75">
@@ -495,5 +536,3 @@ export default function Profile({ onRefresh }: { data: Bootstrap; onRefresh: () 
     </div>
   );
 }
-
-
