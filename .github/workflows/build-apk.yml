@@ -24,38 +24,21 @@ jobs:
           distribution: "temurin"
           java-version: "21"
 
-      - name: Configure Next.js for static export
-        run: |
-          if [ -f next.config.ts ]; then
-            cat << 'EOF' > next.config.ts
-          import type { NextConfig } from "next";
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
 
-          const nextConfig: NextConfig = {
-            output: "export",
-            images: {
-              unoptimized: true,
-            },
-          };
-
-          export default nextConfig;
-          EOF
-          fi
-
-      - name: Install dependencies and build web app
-        env:
-          DATABASE_URL: "postgresql://user:pass@localhost:5432/db"
-        run: |
-          npm install --no-audit --no-fund
-          npm run build
-
-      - name: Install Capacitor and sync Android
+      - name: Setup Capacitor Android (WebView)
         run: |
           npm install --no-save --no-audit --no-fund @capacitor/core @capacitor/cli @capacitor/android
           cat << 'EOF' > capacitor.config.json
           {
             "appId": "com.mhmodzk555.gameverse",
             "appName": "Gameverse AI",
-            "webDir": "out"
+            "webDir": "public",
+            "server": {
+              "url": "https://YOUR-MATGR-URL.example.com",
+              "cleartext": false
+            }
           }
           EOF
           if [ ! -d android ]; then
