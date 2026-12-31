@@ -53,11 +53,10 @@ jobs:
           npm install --no-save --no-audit --no-fund @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           ./node_modules/.bin/cap init "Gameverse AI" "com.gameverse.ai" --web-dir www
 
-          rm -f capacitor.config.json
-          cat > capacitor.config.ts <<EOF
-          import type { CapacitorConfig } from '@capacitor/cli';
-
-          const config: CapacitorConfig = {
+          rm -f capacitor.config.ts capacitor.config.mjs capacitor.config.json
+          cat > capacitor.config.cjs <<EOF
+          /** @type {import('@capacitor/cli').CapacitorConfig} */
+          const config = {
             appId: 'com.gameverse.ai',
             appName: 'Gameverse AI',
             webDir: 'www',
@@ -69,7 +68,7 @@ jobs:
             }
           };
 
-          export default config;
+          module.exports = config;
           EOF
 
           if [ ! -d "android" ]; then
